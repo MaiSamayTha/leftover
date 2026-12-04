@@ -1,16 +1,16 @@
 {
-    "version": "0.1.4",
+    "version": "0.1.5",
     "description": "Explains the space your dev tools leave behind and clears it safely.",
     "homepage": "https://maisamaytha.github.io/leftover/",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-windows-amd64.zip",
-            "hash": "0f38b57c6c4ced16fee0df5fbea02cafb32348120df3dccbee43874c24bb2729"
+            "url": "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-windows-amd64.zip",
+            "hash": "ff2238ae8c07de87a453f7de0be2eb4265d29351617358a6bd18ea2825f6440f"
         },
         "arm64": {
-            "url": "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-windows-arm64.zip",
-            "hash": "afa4a0e757272fe603c40873724bf6d13f24fd633bfc6c42c0c05e30fb31e354"
+            "url": "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-windows-arm64.zip",
+            "hash": "017150812d537d0d5c7e015679fec10f37a09131329c1fd9f32c704401f2ee2b"
         }
     },
     "bin": "leftover.exe",

@@ -4,28 +4,28 @@
 class Leftover < Formula
   desc "Explains the space your dev tools leave behind and clears it safely"
   homepage "https://maisamaytha.github.io/leftover/"
-  version "0.1.4"
+  version "0.1.5"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-macos-arm64.tar.gz"
-      sha256 "0fc465095efa5bb5ef3dbc9b245ee5476ca4e41788e396c7b99bbb241def18c6"
+      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-macos-arm64.tar.gz"
+      sha256 "8e3d292aa991fba21bc7ec7d5218d3fee4f35c96bcaf235d22437ed1b087fd41"
     end
     on_intel do
-      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-macos-amd64.tar.gz"
-      sha256 "635ac87a86e918a9a81dbd865ca876c0ef2d000939e101f4171b85b95e7b00b4"
+      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-macos-amd64.tar.gz"
+      sha256 "a8e3b7e984f18f677730378a6ab37a848640e0904bda50b111cdac46a9c9912a"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-linux-arm64.tar.gz"
-      sha256 "26817be4ca29d6f86a3cd64e2630a777234e063f6286c93603072819be38f0f8"
+      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-linux-arm64.tar.gz"
+      sha256 "f2c172523e9a2bcd6aa7a8963fef7a498d21ed00865cf81adc12bbe2642312d1"
     end
     on_intel do
-      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.4/leftover-linux-amd64.tar.gz"
-      sha256 "ed144c3c3aefac823eb2680e97386a19e114b8df6c5655593ae4834387a3c470"
+      url "https://github.com/MaiSamayTha/leftover/releases/download/v0.1.5/leftover-linux-amd64.tar.gz"
+      sha256 "47a6826d973beaf49b7de8c59760b01c50178143c04602cb13ee19b7570a5152"
     end
   end
 
