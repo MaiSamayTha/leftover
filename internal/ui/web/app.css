@@ -343,6 +343,8 @@ nav { flex: 1; min-height: 0; overflow: auto; padding: 2px 10px 12px; display: f
 .vault-actions { display: flex; gap: 8px; }
 .life { width: 80px; height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; flex: none; }
 .life i { display: block; height: 100%; background: var(--ink3); }
+.life-wide { width: 100%; }
+.emptying .life i { background: var(--accent); transition: width .3s ease; }
 
 /* ---------- toast ---------- */
 

@@ -143,6 +143,8 @@ func (s *Server) empty(w http.ResponseWriter, r *http.Request) {
 		ID      string `json:"id"`
 		Expired bool   `json:"expired"`
 		All     bool   `json:"all"`
+		// Retry tries again to delete entries an earlier empty couldn't.
+		Retry bool `json:"retry"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, err)
@@ -161,6 +163,8 @@ func (s *Server) empty(w http.ResponseWriter, r *http.Request) {
 		gone, err = s.App.Vault.EmptyExpired()
 	case req.All:
 		gone, err = s.App.Vault.EmptyAll()
+	case req.Retry:
+		s.App.Vault.Resume()
 	default:
 		err = errors.New("say what to empty")
 	}
@@ -168,11 +172,13 @@ func (s *Server) empty(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
+	// The entries are marked and gone from the list, and their files are
+	// being deleted in the background; status.emptying shows how far along.
 	var freed int64
 	for _, e := range gone {
 		freed += e.Bytes
 	}
-	writeJSON(w, map[string]any{"emptied": len(gone), "freed": freed})
+	writeJSON(w, map[string]any{"emptied": len(gone), "freed": freed, "status": s.App.Status()})
 }
 
 // reveal opens a folder in Finder or Explorer. Only folders Leftover itself

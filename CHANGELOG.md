@@ -4,6 +4,13 @@ Every release of Leftover, newest first. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Fixed
+
+- **Emptying the vault is much faster, and no longer freezes the window, especially on Windows.** Leftover used to delete one file at a time and only answered once the last one was gone, which for a big `node_modules` or `target` on Windows could take many minutes with nothing on screen. Now **Empty Vault** answers at once and the files are deleted in the background, many at a time, with a progress bar on the Vault page. `leftover vault empty` shows the same progress.
+- A file that's in use (say a program still running from a folder you cleaned) no longer makes emptying start over and walk the whole folder again. Everything else is deleted, the rest waits with the reason, and **Try again** or the next `leftover vault empty` finishes it. Ctrl-C stops a delete safely, and it carries on next time.
+- Expired items emptied at the start of a scan no longer hold the scan up; they're deleted while it runs.
+- Folders left in the vault by an empty that was cut short in an earlier version, which no longer showed in the vault but still took space, are now cleared.
+
 ## [0.1.4] - 2026-11-20
 
 No more Photos prompt on macOS, coding agent scratch folders, sixteen more tools, and a better terminal.

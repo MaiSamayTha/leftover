@@ -49,6 +49,9 @@ func vaultList(args []string) error {
 		}
 		return printJSON(entries)
 	}
+	if n, b := a.Vault.Waiting(); n > 0 {
+		defer fmt.Println(dim(fmt.Sprintf("%s emptied earlier is still waiting to be deleted; run leftover vault empty to finish.", human(b))))
+	}
 	if len(entries) == 0 {
 		fmt.Println("The vault is empty.")
 		return nil
@@ -144,9 +147,15 @@ func vaultEmpty(args []string) error {
 		for _, id := range fs.Args() {
 			e, err := a.Vault.Empty(id)
 			if err != nil {
+				if ferr := finishEmptying(a.Vault, true); ferr != nil {
+					return ferr
+				}
 				return err
 			}
 			freed += e.Bytes
+		}
+		if err := finishEmptying(a.Vault, true); err != nil {
+			return err
 		}
 		fmt.Println(green("Freed " + human(freed) + "."))
 		return nil
@@ -160,6 +169,16 @@ func vaultEmpty(args []string) error {
 		}
 	}
 	if len(target) == 0 {
+		// Still finish anything an earlier empty left behind.
+		if n, b := a.Vault.Waiting(); n > 0 {
+			fmt.Printf("Finishing deleting %s emptied earlier.\n", human(b))
+			a.Vault.Resume()
+			if err := finishEmptying(a.Vault, true); err != nil {
+				return err
+			}
+			fmt.Println(green("Freed " + human(b) + "."))
+			return nil
+		}
 		fmt.Println("Nothing to empty.")
 		return nil
 	}
@@ -176,6 +195,9 @@ func vaultEmpty(args []string) error {
 		gone, err = a.Vault.EmptyExpired()
 	} else {
 		gone, err = a.Vault.EmptyAll()
+	}
+	if ferr := finishEmptying(a.Vault, true); ferr != nil {
+		return ferr
 	}
 	var freed int64
 	for _, e := range gone {

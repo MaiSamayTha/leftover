@@ -56,12 +56,19 @@ func New(a *app.App, version string) (*Server, error) {
 		ln.Close()
 		return nil, err
 	}
+	// Finish deleting anything emptied before Leftover last quit.
+	a.Vault.Resume()
 	return &Server{App: a, Version: version, token: hex.EncodeToString(b), addr: ln.Addr().String(), ln: ln, lastSeen: time.Now(), quit: make(chan struct{})}, nil
 }
 
 // URL is the address the window opens. The token travels in the fragment,
 // which browsers never send to servers or put in logs.
 func (s *Server) URL() string { return fmt.Sprintf("http://%s/#%s", s.addr, s.token) }
+
+// ErrRestarted is returned by Serve once it has handed over to a new
+// version. The caller should exit straight away: on Windows the installer
+// is waiting to replace this program's files.
+var ErrRestarted = errors.New("restarted into the new version")
 
 // Serve handles requests until the window has been gone for idle, then
 // returns. Zero idle serves forever.
@@ -81,7 +88,7 @@ func (s *Server) Serve(idle time.Duration) error {
 			return err
 		case <-s.quit:
 			srv.Close()
-			return nil
+			return ErrRestarted
 		case <-t.C:
 			if idle <= 0 {
 				continue

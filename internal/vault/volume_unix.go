@@ -3,6 +3,7 @@
 package vault
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -51,16 +52,35 @@ func isVolumeRoot(path string) bool {
 	return err == nil && filepath.Clean(mp) == filepath.Clean(path)
 }
 
-// makeWritable gives the owner write access to a folder before it is
-// removed. Some tools (the Go module cache, for one) make files read-only.
-func makeWritable(root string) {
-	filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.Mode()&os.ModeSymlink != 0 {
-			return nil
-		}
-		if info.IsDir() && info.Mode().Perm()&0o200 == 0 {
-			os.Chmod(p, info.Mode().Perm()|0o700)
-		}
-		return nil
-	})
+// makeDirWritable gives the owner full access to a folder so its contents
+// can be listed and removed.
+func makeDirWritable(path string) {
+	if info, err := os.Lstat(path); err == nil && info.IsDir() {
+		os.Chmod(path, info.Mode().Perm()|0o700)
+	}
 }
+
+// isReparsePoint is a Windows idea; links on other systems show up in the
+// entry's type.
+func isReparsePoint(fs.DirEntry) bool { return false }
+
+// entrySize is the disk space a file takes, measured the way a scan
+// measures it (allocated blocks), so progress adds up to the sizes shown.
+// It costs a stat, which is small next to the delete itself.
+func entrySize(e fs.DirEntry) int64 {
+	if !e.Type().IsRegular() {
+		return 0
+	}
+	info, err := e.Info()
+	if err != nil {
+		return 0
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		return int64(st.Blocks) * 512
+	}
+	return info.Size()
+}
+
+// retry runs a delete once. Unix deletes don't fail for a moment and then
+// work, so there's nothing to wait out.
+func retry(f func() error) error { return f() }

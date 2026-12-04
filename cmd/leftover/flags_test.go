@@ -259,3 +259,29 @@ func TestReport(t *testing.T) {
 		t.Fatalf("report --json: %v\n%s", err, js)
 	}
 }
+
+func TestVaultEmptyDeletesForGood(t *testing.T) {
+	fakeHome(t)
+	if _, err := captureRunStdout(t, func() error { return run([]string{"clean", "--yes"}) }); err != nil {
+		t.Fatal(err)
+	}
+	vaultDir := filepath.Join(os.Getenv("LEFTOVER_HOME"), "vault")
+	if d, _ := os.ReadDir(vaultDir); len(d) == 0 {
+		t.Fatal("clean --yes should have filled the vault")
+	}
+	out, err := captureRunStdout(t, func() error { return run([]string{"vault", "empty", "--yes"}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Freed") {
+		t.Fatalf("vault empty should say what it freed:\n%s", out)
+	}
+	// The command waits for the delete, so nothing is left when it returns.
+	if d, _ := os.ReadDir(vaultDir); len(d) != 0 {
+		t.Fatalf("the vault folder should be empty, has %d entries", len(d))
+	}
+	out, _ = captureRunStdout(t, func() error { return run([]string{"vault", "empty", "--yes"}) })
+	if !strings.Contains(out, "Nothing to empty") {
+		t.Fatalf("a second empty has nothing to do:\n%s", out)
+	}
+}

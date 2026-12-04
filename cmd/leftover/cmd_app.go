@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -32,14 +34,19 @@ func runApp(args []string) error {
 	if err != nil {
 		return err
 	}
+	idle := windowIdle
 	if *noOpen {
 		fmt.Println("Leftover is running at", srv.URL())
 		fmt.Println(dim("Only this computer can reach it. Press Ctrl-C to stop."))
-		return srv.Serve(0)
-	}
-	if err := ui.OpenWindow(srv.URL(), filepath.Join(a.Dir, "window")); err != nil {
+		idle = 0
+	} else if err := ui.OpenWindow(srv.URL(), filepath.Join(a.Dir, "window")); err != nil {
 		fmt.Println("Couldn't open a window. Open this address in your browser:")
 		fmt.Println(srv.URL())
 	}
-	return srv.Serve(windowIdle)
+	err = srv.Serve(idle)
+	if errors.Is(err, ui.ErrRestarted) {
+		// The new version finishes any emptying; don't hold up its installer.
+		os.Exit(exitOK)
+	}
+	return err
 }

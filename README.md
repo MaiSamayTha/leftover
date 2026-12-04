@@ -168,7 +168,7 @@ So `leftover clean --yes --idle 30` can run from cron or a CI runner:
 | `3` | Partly done: some items couldn't be moved (`clean`) or restored (`vault restore`). The rest were. |
 | `130` | Stopped with Ctrl-C. |
 
-A note on space: moving into the vault is a rename, so the space comes back when the vault is emptied, after 14 days (automatically, at the start of the next scan) or right away with **Empty Vault** / `leftover vault empty`.
+A note on space: moving into the vault is a rename, so the space comes back when the vault is emptied, after 14 days (automatically, at the start of the next scan) or right away with **Empty Vault** / `leftover vault empty`. Emptying returns at once and deletes in the background, many files at a time; a delete that's interrupted carries on next time.
 
 ## Safety rules
 

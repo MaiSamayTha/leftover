@@ -2,16 +2,19 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MaiSamayTha/leftover/internal/app"
 	"github.com/MaiSamayTha/leftover/internal/rules"
 	"github.com/MaiSamayTha/leftover/internal/scan"
+	"github.com/MaiSamayTha/leftover/internal/vault"
 )
 
 func testServer(t *testing.T) *Server {
@@ -168,5 +171,62 @@ func TestExploreAndReveal(t *testing.T) {
 	}
 	if !srv.App.Explored(filepath.Join(home, "Videos")) {
 		t.Fatal("explored folders should become revealable")
+	}
+}
+
+func TestEmptyAnswersAtOnceAndDeletesInBackground(t *testing.T) {
+	srv := testServer(t)
+	a := srv.App
+	nm := filepath.Join(a.Scanner.Host.Home, "web", "node_modules")
+	for i := 0; i < 40; i++ {
+		p := filepath.Join(nm, fmt.Sprintf("pkg%d", i), "index.js")
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, make([]byte, 1000), 0o644)
+	}
+	e, err := a.Vault.Move(vault.Request{Rule: "node-modules", Name: "node_modules", Verdict: rules.Redownload, Bytes: 40000, Paths: []string{nm}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := call(srv, "POST", "/api/empty", `{"all":true}`, nil)
+	if w.Code != 200 {
+		t.Fatalf("empty: %d %s", w.Code, w.Body)
+	}
+	var out struct {
+		Emptied int        `json:"emptied"`
+		Freed   int64      `json:"freed"`
+		Status  app.Status `json:"status"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &out)
+	if out.Emptied != 1 || out.Freed != 40000 || out.Status.Emptying.Total != 40000 {
+		t.Fatalf("response: %s", w.Body)
+	}
+	// The entry left the list straight away.
+	var st struct {
+		Vault []vault.Entry `json:"vault"`
+	}
+	json.Unmarshal(call(srv, "GET", "/api/state", "", nil).Body.Bytes(), &st)
+	if len(st.Vault) != 0 {
+		t.Fatalf("an emptied entry shouldn't list: %+v", st.Vault)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var s app.Status
+		json.Unmarshal(call(srv, "GET", "/api/status", "", nil).Body.Bytes(), &s)
+		if !s.Emptying.Running {
+			if s.Emptying.Entries != 0 || s.Emptying.Error != "" || s.Emptying.Freed < 40000 {
+				t.Fatalf("finished status: %+v", s.Emptying)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the delete never finished")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := os.Stat(filepath.Join(a.Dir, "vault", e.ID)); !os.IsNotExist(err) {
+		t.Fatalf("the entry's folder should be gone: %v", err)
+	}
+	if w := call(srv, "POST", "/api/empty", `{"retry":true}`, nil); w.Code != 200 {
+		t.Fatalf("retry with nothing waiting: %d %s", w.Code, w.Body)
 	}
 }

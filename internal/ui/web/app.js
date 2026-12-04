@@ -133,6 +133,7 @@ async function refresh() {
   $("#version").textContent = s.version;
   render();
   if (s.status.running) pollScan();
+  if (s.status.emptying && s.status.emptying.running) pollEmptying();
 }
 
 function items() { return (state.scan && state.scan.items) || []; }
@@ -576,6 +577,7 @@ function renderVault() {
           <button class="btn btn-danger" data-act="empty-all">Empty Vault…</button>
         </div>` : ""}
       </div>
+      <div id="emptying">${emptyingNote()}</div>
       ${v.length ? `<div class="rows">${v.map((e) => {
         const d = daysLeft(e);
         const when = d === 0 ? (auto ? "Expired · clears at the next scan" : "Expired") : `Clears in ${plural(d, "day")}`;
@@ -615,9 +617,70 @@ async function emptyVault(expiredOnly) {
   if (!okd) return;
   try {
     const out = await api("empty", expiredOnly ? { expired: true } : { all: true });
+    state.status = out.status;
     await refresh();
-    toast(`${bytes(out.freed)} freed`);
+    pollEmptying();
   } catch (err) { toast(err.message); }
+}
+
+async function retryEmptying() {
+  try {
+    const out = await api("empty", { retry: true });
+    state.status = out.status;
+    updateEmptying();
+    pollEmptying();
+  } catch (err) { toast(err.message); }
+}
+
+// emptyingNote shows files from emptied entries being deleted, which runs
+// in the background and can take a while for big folders, or what stopped
+// it.
+function emptyingNote() {
+  const p = state.status.emptying || {};
+  if (!p.entries) return "";
+  const what = p.bytes ? bytes(p.bytes) : plural(p.entries, "item");
+  if (p.running) {
+    const total = Math.max(p.total, p.freed, 1);
+    return `<div class="callout emptying">
+      <b>Deleting ${bytes(Math.min(p.freed, total))} of ${bytes(total)}…</b>
+      <div class="life life-wide"><i data-width="${Math.min(100, (p.freed / total) * 100).toFixed(1)}%"></i></div>
+      <p>The space comes back as files are deleted. You can keep using Leftover.</p>
+    </div>`;
+  }
+  return `<div class="callout emptying">
+    <b>${what} couldn't be deleted yet</b>
+    <p>${esc(p.error || "Something stopped the delete part way.")} Close any app using these files, then try again.</p>
+    <div><button class="btn btn-small" data-act="empty-retry">Try again</button></div>
+  </div>`;
+}
+
+function updateEmptying() {
+  const el = $("#emptying");
+  if (!el) return;
+  el.innerHTML = emptyingNote();
+  applyStyles(el);
+}
+
+let emptyingPoll = false;
+async function pollEmptying() {
+  if (emptyingPoll) return;
+  emptyingPoll = true;
+  try {
+    for (;;) {
+      const st = await api("status");
+      state.status.emptying = st.emptying;
+      updateEmptying();
+      if (!st.emptying.running) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  } catch (_) {
+  } finally {
+    emptyingPoll = false;
+  }
+  const p = state.status.emptying || {};
+  await refresh();
+  if (p.error) toast(`Some files couldn't be deleted: ${p.error}`);
+  else if (p.freed) toast(`${bytes(p.freed)} freed`);
 }
 
 // ---------- history ----------
@@ -926,6 +989,7 @@ async function pollScan() {
   try {
     for (;;) {
       state.status = await api("status");
+      if (state.status.emptying && state.status.emptying.running) pollEmptying();
       if (!state.status.running) break;
       if (!state.scan) renderScanning();
       else if (state.view === "overview" || isList()) $("#subtitle").textContent = scanLine();
@@ -999,6 +1063,7 @@ document.addEventListener("click", async (e) => {
     if (a === "close-inspector") { $("#inspector").hidden = true; return; }
     if (a === "empty-expired") return emptyVault(true);
     if (a === "empty-all") return emptyVault(false);
+    if (a === "empty-retry") return retryEmptying();
     if (a === "docker-prune") return dockerPrune();
     if (a === "explore-refresh") return explore(ex.path, true);
     if (a === "update-check") return checkUpdate();

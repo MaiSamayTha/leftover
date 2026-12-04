@@ -38,7 +38,11 @@ func main() {
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "leftover:", err)
 	}
-	os.Exit(exitCode(err))
+	code := exitCode(err)
+	if code != exitInterrupted {
+		waitForEmptying()
+	}
+	os.Exit(code)
 }
 
 func run(args []string) error {
@@ -194,7 +198,11 @@ func cmdScan(args []string) error {
 		for _, e := range emptied {
 			n += e.Bytes
 		}
-		fmt.Printf("\n%s\n", dim(fmt.Sprintf("Emptied %d expired vault item(s), %s freed.", len(emptied), human(n))))
+		fmt.Println()
+		if err := finishEmptying(a.Vault, !*quiet); err != nil {
+			return err
+		}
+		fmt.Println(dim(fmt.Sprintf("Emptied %d expired vault item(s), %s freed.", len(emptied), human(n))))
 	}
 	return nil
 }

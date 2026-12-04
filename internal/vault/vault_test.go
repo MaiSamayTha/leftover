@@ -254,6 +254,13 @@ func TestEmptyHandlesReadOnlyTrees(t *testing.T) {
 	if _, err := v.Empty(e.ID); err != nil {
 		t.Fatalf("emptying a read-only tree should still work: %v", err)
 	}
+	waitPurge(t, v)
+	if st := v.Status(); st.Entries != 0 || st.Error != "" {
+		t.Fatalf("purge should have finished cleanly: %+v", st)
+	}
+	if _, err := os.Stat(filepath.Join(v.Dir, "vault", e.ID)); !os.IsNotExist(err) {
+		t.Fatalf("entry folder should be gone: %v", err)
+	}
 }
 
 func TestBadIDsRejected(t *testing.T) {

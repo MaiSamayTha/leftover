@@ -91,20 +91,25 @@ type Status struct {
 	Running  bool          `json:"running"`
 	Progress scan.Progress `json:"progress"`
 	Error    string        `json:"error,omitempty"`
+	// Emptying is how deleting emptied vault entries is going.
+	Emptying vault.Purge `json:"emptying"`
 }
 
-// Status reports whether a scan is running and how far along it is.
+// Status reports whether a scan is running and how far along it is, and
+// how deleting emptied vault entries is going.
 func (a *App) Status() Status {
+	purge := a.Vault.Status()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return Status{Running: a.running, Progress: a.progress, Error: a.scanErr}
+	return Status{Running: a.running, Progress: a.progress, Error: a.scanErr, Emptying: purge}
 }
 
 // ErrBusy is returned when a scan is already running.
 var ErrBusy = errors.New("a scan is already running")
 
 // Scan runs a full scan and saves the result. Expired vault entries are
-// emptied first when the setting allows it.
+// emptied first when the setting allows it; their files are deleted in the
+// background while the scan runs.
 func (a *App) Scan(ctx context.Context, onProgress func(scan.Progress)) (*scan.Result, []vault.Entry, error) {
 	a.mu.Lock()
 	if a.running {

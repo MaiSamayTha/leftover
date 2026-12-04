@@ -1,8 +1,8 @@
 // Package vault is where cleaned items go instead of being deleted.
 //
 // Moving into the vault is a rename on the same drive: instant, and it can be
-// undone exactly. Items stay restorable for a set number of days. Only Empty
-// and EmptyExpired remove files, and only files that are inside a vault.
+// undone exactly. Items stay restorable for a set number of days. Only
+// emptying removes files, and only files that are inside a vault.
 package vault
 
 import (
@@ -81,7 +81,8 @@ type Vault struct {
 	Home string
 	Now  func() time.Time
 
-	mu sync.Mutex
+	mu    sync.Mutex
+	purge purger
 }
 
 // Open returns a vault rooted in Leftover's data folder.
@@ -198,6 +199,9 @@ func (v *Vault) Restore(id string, strict bool) (Entry, []string, error) {
 	if err != nil {
 		return Entry{}, nil, err
 	}
+	if e.State == Emptying {
+		return e, nil, fmt.Errorf("%s was emptied and is being deleted, so it can't be put back", e.Name)
+	}
 	targets := make([]string, len(e.Paths))
 	for i, p := range e.Paths {
 		if _, err := os.Lstat(e.slot(i)); err != nil {
@@ -254,58 +258,63 @@ func freeName(p string) (string, error) {
 	}
 }
 
-// Empty permanently removes one entry from the vault.
+// Empty permanently removes one entry from the vault. It returns as soon
+// as the entry is marked; its files are deleted in the background (see
+// Status, and Wait to block until they're gone).
 func (v *Vault) Empty(id string) (Entry, error) {
 	v.mu.Lock()
-	defer v.mu.Unlock()
 	e, err := v.find(id)
-	if err != nil {
-		return Entry{}, err
+	if err == nil {
+		err = v.mark(&e)
 	}
-	if err := v.removeEntry(e); err != nil {
+	v.mu.Unlock()
+	if err != nil {
 		return e, err
 	}
-	v.log("empty", e)
+	v.kick()
 	return e, nil
 }
 
-// EmptyExpired removes every entry whose restore window has passed.
+// EmptyExpired empties every entry whose restore window has passed, and
+// resumes any earlier emptying that didn't finish.
 func (v *Vault) EmptyExpired() ([]Entry, error) {
-	entries, err := v.List()
-	if err != nil {
-		return nil, err
-	}
-	var gone []Entry
 	now := v.now()
-	for _, e := range entries {
-		if !e.Expired(now) {
-			continue
-		}
-		if _, err := v.Empty(e.ID); err != nil {
-			return gone, err
-		}
-		gone = append(gone, e)
-	}
-	return gone, nil
+	return v.emptyWhere(func(e Entry) bool { return e.Expired(now) })
 }
 
-// EmptyAll removes every entry, expired or not.
+// EmptyAll empties every entry, expired or not.
 func (v *Vault) EmptyAll() ([]Entry, error) {
+	return v.emptyWhere(func(Entry) bool { return true })
+}
+
+func (v *Vault) emptyWhere(keep func(Entry) bool) ([]Entry, error) {
 	entries, err := v.List()
 	if err != nil {
 		return nil, err
 	}
 	var gone []Entry
+	v.mu.Lock()
 	for _, e := range entries {
-		if _, err := v.Empty(e.ID); err != nil {
-			return gone, err
+		if !keep(e) {
+			continue
 		}
-		gone = append(gone, e)
+		// Read it again under the lock: it may have been restored since.
+		cur, ferr := v.find(e.ID)
+		if ferr != nil || cur.State == Emptying {
+			continue
+		}
+		if err = v.mark(&cur); err != nil {
+			break
+		}
+		gone = append(gone, cur)
 	}
-	return gone, nil
+	v.mu.Unlock()
+	v.kick()
+	return gone, err
 }
 
 // removeEntry deletes an entry's folder, after checking it really is one.
+// It's used once an entry's items have been put back, so little is left.
 func (v *Vault) removeEntry(e Entry) error {
 	if e.dir == "" || !v.isVaultDir(filepath.Dir(e.dir)) {
 		return fmt.Errorf("refusing to remove %q: not inside a vault", e.dir)
@@ -313,15 +322,14 @@ func (v *Vault) removeEntry(e Entry) error {
 	if _, err := os.Stat(filepath.Join(e.dir, "entry.json")); err != nil {
 		return fmt.Errorf("refusing to remove %q: no manifest", e.dir)
 	}
-	err := os.RemoveAll(e.dir)
-	if err != nil {
-		makeWritable(e.dir)
-		err = os.RemoveAll(e.dir)
+	if err := removeTree(filepath.Join(e.dir, "items")); err != nil {
+		return err
 	}
-	return err
+	return removeTree(e.dir)
 }
 
-// List returns every entry in every vault, newest first.
+// List returns every entry in every vault, newest first. Entries that were
+// emptied and are still being deleted aren't included; Status counts them.
 func (v *Vault) List() ([]Entry, error) {
 	var out []Entry
 	for _, root := range v.roots() {
@@ -334,7 +342,7 @@ func (v *Vault) List() ([]Entry, error) {
 				continue
 			}
 			e, err := readManifest(filepath.Join(root, d.Name()))
-			if err != nil {
+			if err != nil || e.State == Emptying {
 				continue
 			}
 			out = append(out, e)
