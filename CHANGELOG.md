@@ -4,6 +4,10 @@ Every release of Leftover, newest first. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-04
+
+Emptying the vault is fast again, especially on Windows.
+
 ### Fixed
 
 - **Emptying the vault is much faster, and no longer freezes the window, especially on Windows.** Leftover used to delete one file at a time and only answered once the last one was gone, which for a big `node_modules` or `target` on Windows could take many minutes with nothing on screen. Now **Empty Vault** answers at once and the files are deleted in the background, many at a time, with a progress bar on the Vault page. `leftover vault empty` shows the same progress.
@@ -107,7 +111,8 @@ The first release.
 - Single binaries for macOS, Linux and Windows (x86-64 and ARM64), with SHA-256 checksums.
 - Install scripts that verify the checksums and add a launcher; Homebrew and Scoop installs from this repository.
 
-[Unreleased]: https://github.com/MaiSamayTha/leftover/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/MaiSamayTha/leftover/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/MaiSamayTha/leftover/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/MaiSamayTha/leftover/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/MaiSamayTha/leftover/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/MaiSamayTha/leftover/compare/v0.1.1...v0.1.2
