@@ -88,3 +88,55 @@ func writeGitFile(t *testing.T, dir, name, data string) {
 		t.Fatal(err)
 	}
 }
+
+func TestProjectActivityLongReflogMessage(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	ident := id + " " + id + " A Name <a@example.org> "
+	old := ident + "1500000000 +0000\tcommit: first\n"
+	for _, prefix := range []string{"", old} {
+		for _, length := range []int{9000, 24000} {
+			dir := t.TempDir()
+			writeGitFile(t, dir, "logs/HEAD", prefix+ident+"1600000000 -0400\t"+strings.Repeat("x", length)+"\n")
+			if got := gitActivity(dir); got.Unix() != 1600000000 {
+				t.Errorf("prefix length %d, message length %d: activity %v, want last reflog entry", len(prefix), length, got)
+			}
+		}
+	}
+}
+
+func TestPackedRef(t *testing.T) {
+	dir := t.TempDir()
+	ref := "refs/heads/topic"
+	id := strings.Repeat("c", 40)
+	other := strings.Repeat("d", 40)
+	writeGitFile(t, dir, "packed-refs", "# pack-refs with: peeled fully-peeled sorted\n"+other+" "+ref+"-old\n"+id+" "+ref+"\n")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if got := readRef(root, ref); got != id {
+		t.Errorf("packed ref = %q, want %q", got, id)
+	}
+	writeGitFile(t, dir, ref, other+"\n")
+	if got := readRef(root, ref); got != other {
+		t.Errorf("loose ref = %q, want %q", got, other)
+	}
+}
+
+func TestPackedRefIgnoresSymlink(t *testing.T) {
+	dir := t.TempDir()
+	name := "refs/heads/main"
+	writeGitFile(t, dir, "other", strings.Repeat("e", 40)+" "+name+"\n")
+	if err := os.Symlink("other", filepath.Join(dir, ".git", "packed-refs")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if got := readRef(root, name); got != "" {
+		t.Errorf("unexpected ref from symlink: %q", got)
+	}
+}

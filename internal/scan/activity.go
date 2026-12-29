@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bufio"
+	"bytes"
 	"compress/zlib"
 	"io"
 	"os"
@@ -65,24 +66,36 @@ func reflogTime(root *os.Root) time.Time {
 		return time.Time{}
 	}
 	defer log.Close()
-	end, err := log.Seek(0, io.SeekEnd)
+	size, err := log.Seek(0, io.SeekEnd)
+	if err != nil || size == 0 {
+		return time.Time{}
+	}
+	// The message can span many chunks. Skip the final newline when
+	// looking backwards, then read just the beginning of the last record.
+	var buf [8192]byte
+	start := size - 1
+	for start > 0 {
+		n := min(start, int64(len(buf)))
+		start -= n
+		if _, err := log.ReadAt(buf[:n], start); err != nil {
+			return time.Time{}
+		}
+		if i := bytes.LastIndexByte(buf[:n], '\n'); i >= 0 {
+			start += int64(i) + 1
+			break
+		}
+	}
+	n, err := log.ReadAt(buf[:min(size-start, int64(len(buf)))], start)
 	if err != nil {
 		return time.Time{}
 	}
-	const tail = 8192
-	data, err := io.ReadAll(io.NewSectionReader(log, max(0, end-tail), tail))
-	if err != nil {
-		return time.Time{}
-	}
-	s := strings.TrimSuffix(string(data), "\n")
-	entry := s[strings.LastIndexByte(s, '\n')+1:]
-	old, rest, _ := strings.Cut(entry, " ")
+	entry, _, _ := bytes.Cut(buf[:n], []byte{'\t'})
+	old, rest, _ := strings.Cut(string(entry), " ")
 	next, rest, _ := strings.Cut(rest, " ")
 	if !gitObjectID(old) || !gitObjectID(next) {
 		return time.Time{}
 	}
-	ident, _, _ := strings.Cut(rest, "\t")
-	return gitTime(ident)
+	return gitTime(rest)
 }
 
 // Git identities end in an epoch timestamp and a numeric time zone.
@@ -104,6 +117,10 @@ func gitTime(ident string) time.Time {
 
 func readRef(root *os.Root, name string) string {
 	f := gitFile(root, name)
+	// A loose ref overrides any older entry left by git pack-refs.
+	if f == nil && strings.HasPrefix(name, "refs/") {
+		return packedRef(root, name)
+	}
 	if f == nil {
 		return ""
 	}
@@ -113,6 +130,22 @@ func readRef(root *os.Root, name string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
+}
+
+func packedRef(root *os.Root, name string) string {
+	packed := gitFile(root, "packed-refs")
+	if packed == nil {
+		return ""
+	}
+	defer packed.Close()
+	lines := bufio.NewScanner(packed)
+	for lines.Scan() {
+		id, ref, ok := strings.Cut(lines.Text(), " ")
+		if ok && ref == name {
+			return id
+		}
+	}
+	return ""
 }
 
 // A ref can name a nested path. As in the project walk, don't follow
