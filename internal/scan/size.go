@@ -80,7 +80,7 @@ func (s *Sizer) Measure(ctx context.Context, root string) (Size, error) {
 		return Size{}, nil
 	}
 	if !info.IsDir() {
-		m.file(info)
+		m.file(filepath.Dir(root), info)
 	} else {
 		m.dirs.Add(1)
 		m.touch(info.ModTime())
@@ -113,8 +113,8 @@ func (m *measure) touch(t time.Time) {
 	m.mu.Unlock()
 }
 
-func (m *measure) file(info fs.FileInfo) {
-	dev, ino, links, onDisk := fileStat(info)
+func (m *measure) file(dir string, info fs.FileInfo) {
+	dev, ino, links, onDisk := fileStat(dir, info)
 	m.files.Add(1)
 	m.logical.Add(info.Size())
 	m.touch(info.ModTime())
@@ -162,7 +162,7 @@ func (m *measure) walk(dir string) {
 			continue
 		}
 		if !info.IsDir() {
-			m.file(info)
+			m.file(dir, info)
 			continue
 		}
 		if m.rootDev != 0 && deviceOf(info) != m.rootDev {

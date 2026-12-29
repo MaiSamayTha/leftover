@@ -73,7 +73,7 @@ func (s *Sizer) Tree(ctx context.Context, root string, opt TreeOptions) (*Node, 
 		return n, nil
 	}
 	if !n.Dir {
-		n.Bytes, n.Files = t.file(info), 1
+		n.Bytes, n.Files = t.file(filepath.Dir(root), info), 1
 		return n, nil
 	}
 	t.walk(n)
@@ -83,8 +83,8 @@ func (s *Sizer) Tree(ctx context.Context, root string, opt TreeOptions) (*Node, 
 	return n, nil
 }
 
-func (t *treeWalk) file(info fs.FileInfo) int64 {
-	dev, ino, links, onDisk := fileStat(info)
+func (t *treeWalk) file(dir string, info fs.FileInfo) int64 {
+	dev, ino, links, onDisk := fileStat(dir, info)
 	if links > 1 {
 		key := [2]uint64{dev, ino}
 		t.mu.Lock()
@@ -135,7 +135,7 @@ func (t *treeWalk) walk(n *Node) {
 		child := &Node{Name: e.Name(), Path: filepath.Join(n.Path, e.Name()), Dir: info.IsDir()}
 		kids = append(kids, child)
 		if !child.Dir {
-			child.Bytes, child.Files = t.file(info), 1
+			child.Bytes, child.Files = t.file(n.Path, info), 1
 			continue
 		}
 		if t.dev != 0 && deviceOf(info) != t.dev {

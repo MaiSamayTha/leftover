@@ -147,6 +147,8 @@ leftover update                  check for a newer version and install it
 
 Add `--json` to `scan`, `why`, `explore`, `docker`, `vault`, `history`, `report` or `rules` for machine-readable output.
 
+On Windows, each folder measurement counts hard-linked files once and uses the space taken by compressed and sparse files. If Windows can't read that information, Leftover uses the file's listed size. In JSON, `logical_bytes` still counts the full file length for each name.
+
 Tab completion for commands, flags and vault ids comes with the Homebrew and `.deb` installs. Otherwise add one line to your shell's startup file:
 
 ```

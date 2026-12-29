@@ -10,7 +10,7 @@ import (
 // fileStat pulls the parts of a stat result the sizer needs. On Unix the
 // on-disk size comes from allocated blocks, so sparse files like a VM disk
 // image count for what they really take, not for their nominal length.
-func fileStat(info fs.FileInfo) (dev, ino uint64, links uint64, onDisk int64) {
+func fileStat(_ string, info fs.FileInfo) (dev, ino uint64, links uint64, onDisk int64) {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
 		return 0, 0, 1, info.Size()
