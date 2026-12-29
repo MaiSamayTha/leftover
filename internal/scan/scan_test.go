@@ -189,6 +189,46 @@ func TestMeasureSkipsLinksAndCountsHardLinksOnce(t *testing.T) {
 	}
 }
 
+// Cancel after ReadDir returns, without timing the walk against a goroutine.
+type cancelAfterRead struct {
+	context.Context
+	s      *Sizer
+	cancel context.CancelFunc
+}
+
+func (c cancelAfterRead) Err() error {
+	if c.s.Visited.Load() > 0 {
+		c.cancel()
+	}
+	return c.Context.Err()
+}
+
+func TestCancelBeforeFileMetadata(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "data"), 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := NewSizer(1)
+	m := &measure{s: s, ctx: cancelAfterRead{ctx, s, cancel}}
+	m.wg.Add(1)
+	m.walk(dir)
+	m.wg.Wait()
+	if got := m.files.Load(); got != 0 {
+		t.Errorf("Measure counted %d files after cancellation", got)
+	}
+
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	tree := &treeWalk{s: NewSizer(1), ctx: ctx, opt: TreeOptions{
+		Progress: func(int64, string) { stop() },
+	}}
+	n := &Node{Path: dir, Dir: true}
+	tree.walk(n)
+	if n.Files != 0 {
+		t.Errorf("Tree counted %d files after cancellation", n.Files)
+	}
+}
+
 func TestScanCancels(t *testing.T) {
 	home := fakeHome(t)
 	ctx, cancel := context.WithCancel(context.Background())
