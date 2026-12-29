@@ -43,6 +43,27 @@ func TestWindowsHardLinks(t *testing.T) {
 	}
 }
 
+func TestWindowsRelativeMetadataPath(t *testing.T) {
+	dir := t.TempDir()
+	// The working directory fits in MAX_PATH but the file below it doesn't.
+	work := filepath.Join(dir, strings.Repeat("d", max(1, syscall.MAX_PATH-len(dir)-16)))
+	if err := os.Mkdir(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+	rel := filepath.Join("cache", "package", "index.js")
+	want := metadataPath(filepath.Join(work, rel))
+	if !strings.HasPrefix(want, `\\?\`) {
+		t.Fatalf("missing extended path prefix in %q", want)
+	}
+	if got := metadataPath(rel); got != want {
+		t.Errorf("metadataPath(%q) = %q, want %q", rel, got, want)
+	}
+	if got := metadataPath(want); got != want {
+		t.Errorf("already-prefixed path changed to %q", got)
+	}
+}
+
 func TestWindowsDiskUsage(t *testing.T) {
 	const (
 		setSparse      = 0x0900c4 // FSCTL_SET_SPARSE

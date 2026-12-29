@@ -125,6 +125,9 @@ func (t *treeWalk) walk(n *Node) {
 	var kids []*Node
 	var wg sync.WaitGroup
 	for _, e := range entries {
+		if t.ctx.Err() != nil {
+			break // wait below for any children already running
+		}
 		if e.Type()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
 			continue
 		}

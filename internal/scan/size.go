@@ -148,6 +148,9 @@ func (m *measure) walk(dir string) {
 		return
 	}
 	for _, e := range entries {
+		if m.ctx.Err() != nil {
+			return
+		}
 		if e.Type()&fs.ModeSymlink != 0 || e.Type()&fs.ModeIrregular != 0 {
 			continue
 		}

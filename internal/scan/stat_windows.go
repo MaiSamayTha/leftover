@@ -59,17 +59,20 @@ func fileStat(dir string, info fs.FileInfo) (dev, ino uint64, links uint64, onDi
 
 // Direct Win32 calls don't get os.Open's long-path handling.
 func metadataPath(path string) string {
-	if len(path) < syscall.MAX_PATH {
+	if !filepath.IsAbs(path) {
+		full, err := filepath.Abs(path)
+		if err != nil {
+			return path
+		}
+		path = full
+	}
+	if len(path) < syscall.MAX_PATH || strings.HasPrefix(path, `\\?\`) || strings.HasPrefix(path, `\\.\`) {
 		return path
 	}
-	full, err := filepath.Abs(path)
-	if err != nil || strings.HasPrefix(full, `\\?\`) || strings.HasPrefix(full, `\\.\`) {
-		return path
+	if strings.HasPrefix(path, `\\`) {
+		return `\\?\UNC\` + path[2:]
 	}
-	if strings.HasPrefix(full, `\\`) {
-		return `\\?\UNC\` + full[2:]
-	}
-	return `\\?\` + full
+	return `\\?\` + path
 }
 
 func deviceOf(info fs.FileInfo) uint64 { return 0 }
