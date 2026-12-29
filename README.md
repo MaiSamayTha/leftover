@@ -126,7 +126,7 @@ Run `leftover` with no arguments, or open it from your launcher, to get the app.
 
 ```
 leftover scan                    find and explain what's using space
-leftover scan --idle 90          only projects untouched for 90 days
+leftover scan --idle 90          only projects idle for at least 90 days
 leftover why ~/code/app/target   explain any folder
 leftover explore ~/code          see what any folder holds, biggest first
 leftover clean                   review the plan, then move safe items to the vault
@@ -146,6 +146,11 @@ leftover update                  check for a newer version and install it
 ```
 
 Add `--json` to `scan`, `why`, `explore`, `docker`, `vault`, `history`, `report` or `rules` for machine-readable output.
+
+For Git projects, `--idle` uses the last entry in the HEAD reflog, including checkouts.
+Without a readable entry, Leftover tries the current commit's timestamp if the object is
+unpacked. It falls back to file and index modification times when neither is available.
+Uncommitted edits don't update Git history, so review the results before cleaning.
 
 Tab completion for commands, flags and vault ids comes with the Homebrew and `.deb` installs. Otherwise add one line to your shell's startup file:
 
