@@ -357,8 +357,8 @@ var generated = map[string]bool{
 	"Library": true, "Temp": true, "Intermediate": true, "DerivedDataCache": true, ".godot": true,
 }
 
-// projectActivity estimates when a project was last worked on: the newest of
-// its top-level files and its git index, ignoring generated folders.
+// projectActivity prefers Git history to modification times, which can
+// change just from refreshing the index or touching a file.
 func projectActivity(dir string, fallback time.Time) time.Time {
 	var newest time.Time
 	entries, err := os.ReadDir(dir)
@@ -369,12 +369,17 @@ func projectActivity(dir string, fallback time.Time) time.Time {
 		if generated[e.Name()] {
 			continue
 		}
+		if e.Name() == ".git" && e.IsDir() {
+			if activity := gitActivity(dir); !activity.IsZero() {
+				return activity
+			}
+			if info, err := os.Lstat(filepath.Join(dir, ".git", "index")); err == nil && info.ModTime().After(newest) {
+				newest = info.ModTime()
+			}
+		}
 		if info, err := e.Info(); err == nil && info.ModTime().After(newest) {
 			newest = info.ModTime()
 		}
-	}
-	if info, err := os.Stat(filepath.Join(dir, ".git", "index")); err == nil && info.ModTime().After(newest) {
-		newest = info.ModTime()
 	}
 	if newest.IsZero() {
 		return fallback
