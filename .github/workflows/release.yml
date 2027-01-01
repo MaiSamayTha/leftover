@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: test
@@ -50,7 +50,7 @@ jobs:
           done
       - name: build .deb packages
         run: sh scripts/package-deb.sh "${{ github.ref_name }}" dist amd64 arm64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: archives
           path: dist/*
@@ -61,7 +61,7 @@ jobs:
       CAN_SIGN: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_SIGN_IDENTITY != '' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       # Only when the Apple secrets exist: sign with a Developer ID and
@@ -91,7 +91,7 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: sh scripts/package-macos.sh "${{ github.ref_name }}" dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-app
           path: |
@@ -102,7 +102,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: install Inno Setup if missing
@@ -111,7 +111,7 @@ jobs:
       - name: build Leftover-Setup.exe
         shell: powershell
         run: scripts/package-windows.ps1 -Version "${{ github.ref_name }}" -Out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
           path: dist/Leftover-Setup.exe
@@ -121,13 +121,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - name: checksums
         run: (cd dist && sha256sum * > checksums.txt && cat checksums.txt)
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       # Sign the checksums so Leftover's Update now can tell a real release
